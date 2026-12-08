@@ -72,7 +72,7 @@ export default function LoginPage() {
 
           <div className="mb-8">
             <h2 className="text-2xl font-bold text-slate-900 mb-2 tracking-tight">Enterprise Gateway</h2>
-            <p className="text-sm text-slate-500 font-medium">Sign in to your safety investigation workspace</p>
+            <p className="text-sm text-slate-500 font-medium">Public UI preview only. Use the supplied demo values; do not enter real credentials.</p>
           </div>
 
           <div className="space-y-4">
@@ -83,7 +83,7 @@ export default function LoginPage() {
                   type="email"
                   placeholder="investigator@beraucoal.co.id"
                   className="h-11 text-sm border-slate-200 bg-white focus:ring-primary focus:border-primary transition-all rounded-lg"
-                  defaultValue="investigator@beraucoal.co.id"
+                  defaultValue="demo@example.invalid"
                   required
                 />
               </div>
@@ -99,7 +99,7 @@ export default function LoginPage() {
                     type={showPassword ? "text" : "password"}
                     placeholder="••••••••"
                     className="h-11 text-sm border-slate-200 bg-white focus:ring-primary focus:border-primary transition-all rounded-lg pr-10"
-                    defaultValue="password123"
+                    defaultValue="preview-only"
                     required
                   />
                   <button

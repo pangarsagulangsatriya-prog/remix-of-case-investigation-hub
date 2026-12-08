@@ -1,25 +1,14 @@
 import { createClient } from '@supabase/supabase-js';
 
-// These variables are loaded from your .env file via Vite
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+// Public UI preview: never load production credentials or make database requests.
+export const supabase = createClient('https://preview.invalid', 'preview-only', {
+  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  global: {
+    fetch: async () => new Response(JSON.stringify({ message: 'Live database disabled in public UI preview.' }), {
+      status: 503,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  },
+});
 
-if (!supabaseUrl || !supabaseAnonKey) {
-  console.warn(
-    'Supabase credentials are missing. Please check your .env file. ' +
-    'The app will continue to load, but database features will be unavailable.'
-  );
-}
-
-// Initialize the Supabase client
-export const supabase = createClient(
-  supabaseUrl || 'https://placeholder.supabase.co', 
-  supabaseAnonKey || 'placeholder'
-);
-
-/**
- * Helper to check if Supabase is properly configured
- */
-export const isSupabaseConfigured = () => {
-  return !!supabaseUrl && !!supabaseAnonKey && supabaseUrl !== 'https://placeholder.supabase.co';
-};
+export const isSupabaseConfigured = () => false;

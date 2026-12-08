@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { supabase } from "@/lib/supabase";
 
 export type Case = {
   id: string;
@@ -12,55 +12,13 @@ export type Case = {
   updated_at: string;
 };
 
-const CASE_REQUEST_TIMEOUT_MS = 12000;
-
+// This preview deliberately returns no production case records.
 export function useCases() {
   return useQuery({
     queryKey: ["cases"],
+    queryFn: async (): Promise<Case[]> => [],
     retry: false,
     staleTime: 30000,
-    refetchOnWindowFocus: false,
-    networkMode: "always",
-    queryFn: async ({ signal }) => {
-      if (!isSupabaseConfigured()) {
-        throw new Error("Supabase configuration is missing. Contact the administrator.");
-      }
-
-      const controller = new AbortController();
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      let rejectCancellation: (reason: Error) => void = () => {};
-      const cancellation = new Promise<never>((_, reject) => {
-        rejectCancellation = reject;
-      });
-      const onAbort = () => {
-        controller.abort();
-        rejectCancellation(new Error("Case request cancelled."));
-      };
-      signal.addEventListener("abort", onAbort, { once: true });
-
-      try {
-        if (signal.aborted) onAbort();
-        const timeout = new Promise<never>((_, reject) => {
-          timer = setTimeout(() => {
-            reject(new Error("Case request timed out. Check your connection and retry."));
-            controller.abort();
-          }, CASE_REQUEST_TIMEOUT_MS);
-        });
-        const request = async () => {
-          const { data, error } = await supabase
-            .from("cases")
-            .select("*")
-            .order("created_at", { ascending: false })
-            .abortSignal(controller.signal);
-          if (error) throw new Error(error.message || "Unable to load cases.");
-          return (data ?? []) as Case[];
-        };
-        return await Promise.race([cancellation, timeout, request()]);
-      } finally {
-        if (timer !== undefined) clearTimeout(timer);
-        signal.removeEventListener("abort", onAbort);
-      }
-    },
   });
 }
 
