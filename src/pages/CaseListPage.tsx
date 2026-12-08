@@ -187,14 +187,13 @@ export default function CaseListPage() {
     }
   }, [selectedLocations]);
 
-  // Database Sync State
+  // Case-list refresh state (not external CCR ingestion).
   const [isSyncing, setIsSyncing] = useState(false);
-  const [lastSyncTime, setLastSyncTime] = useState<Date>(new Date());
   const [isLogsModalOpen, setIsLogsModalOpen] = useState(false);
-  const [syncLogs, setSyncLogs] = useState([
-    { id: 1, time: new Date(Date.now() - 3600000 * 2), status: "success", type: "auto", detail: "Updated 12 rows, 0 failed. Synced Evidence documents." },
-    { id: 2, time: new Date(Date.now() - 3600000 * 24), status: "failed", type: "auto", detail: "Failed to sync 2 rows due to network timeout." },
-  ]);
+  const [syncLogs, setSyncLogs] = useState<Array<{
+    id: number; time: Date; status: "success" | "failed";
+    type: "manual"; detail: string;
+  }>>([]);
 
   const handleClearAllFilters = () => {
     setSelectedCategories([]);
@@ -217,20 +216,26 @@ export default function CaseListPage() {
     selectedDetailLocations.length +
     selectedStatuses.length;
 
-  const handleSyncData = () => {
+  const { data: casesData, isLoading, isFetching, error, dataUpdatedAt, refetch } = useCases();
+  const lastSyncTime = dataUpdatedAt > 0 ? new Date(dataUpdatedAt) : null;
+  const handleSyncData = async () => {
+    if (isSyncing || isFetching) return;
     setIsSyncing(true);
-    setTimeout(() => {
+    try {
+      const result = await refetch({ throwOnError: true, cancelRefetch: false });
+      if (!result.isSuccess) throw new Error("Case refresh did not complete.");
+      setSyncLogs(prev => [{ id: Date.now(), time: new Date(), status: "success",
+        type: "manual", detail: `Loaded ${result.data?.length ?? 0} visible cases from database.` }, ...prev]);
+      toast.success("Case list refreshed successfully");
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : "Unable to refresh case list.";
+      setSyncLogs(prev => [{ id: Date.now(), time: new Date(), status: "failed",
+        type: "manual", detail }, ...prev]);
+      toast.error(detail);
+    } finally {
       setIsSyncing(false);
-      setLastSyncTime(new Date());
-      setSyncLogs(prev => [
-        { id: Date.now(), time: new Date(), status: "success", type: "manual", detail: "Updated 5 incidents, synced 3 new evidence files." },
-        ...prev
-      ]);
-      toast.success("Database synced successfully");
-    }, 2500);
+    }
   };
-
-  const { data: casesData, isLoading, error } = useCases();
   const deleteCaseMutation = useDeleteCase();
   const cases = casesData || [];
 
@@ -407,7 +412,7 @@ export default function CaseListPage() {
             <div className="flex items-center gap-3">
               <div className="flex flex-col items-end">
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Last Sync</span>
-                <span className="text-xs font-semibold text-slate-700">{lastSyncTime.toLocaleDateString('en-GB', {day: '2-digit', month: 'short', year: 'numeric'})} {lastSyncTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                <span className="text-xs font-semibold text-slate-700">{lastSyncTime ? lastSyncTime.toLocaleString('en-GB', {day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'}) : 'Not yet refreshed'}</span>
               </div>
               <Button 
                 size="icon"
@@ -422,12 +427,12 @@ export default function CaseListPage() {
               <Button 
                 size="sm" 
                 variant="outline"
-                disabled={isSyncing}
+                disabled={isSyncing || isFetching}
                 className="h-8 px-3 text-xs font-bold gap-2 bg-white hover:bg-slate-50 transition-all border-slate-200"
                 onClick={handleSyncData}
               >
-                {isSyncing ? <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" /> : <RefreshCw className="h-3.5 w-3.5 text-primary" />}
-                {isSyncing ? "Syncing..." : "Sync Data"}
+                {(isSyncing || isFetching) ? <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" /> : <RefreshCw className="h-3.5 w-3.5 text-primary" />}
+                {(isSyncing || isFetching) ? "Refreshing..." : "Sync Data"}
               </Button>
             </div>
           </div>
@@ -973,19 +978,24 @@ export default function CaseListPage() {
         <div className="flex flex-1 overflow-hidden">
           {/* Main Content Area */}
           <div className="flex-1 overflow-auto bg-slate-50/20 p-4">
+            {error && casesData !== undefined && (
+              <div role="alert" className="mb-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                Refresh failed. Showing the last successfully loaded case list. {error.message}
+              </div>
+            )}
             {isLoading ? (
               <div className="flex flex-col items-center justify-center h-64 bg-white border rounded-lg shadow-sm">
                 <Loader2 className="h-8 w-8 text-primary animate-spin mb-3" />
-                <p className="text-sm font-bold text-slate-500 uppercase tracking-widest">Synchronizing Workspace...</p>
+                <p className="text-sm font-bold text-slate-500 uppercase tracking-widest">Loading Investigation Cases...</p>
               </div>
-            ) : error ? (
+            ) : error && casesData === undefined ? (
               <div className="flex flex-col items-center justify-center h-64 bg-white border rounded-lg shadow-sm p-8 text-center">
                 <div className="h-12 w-12 bg-rose-50 rounded-full flex items-center justify-center mb-4">
                   <AlertCircle className="h-6 w-6 text-rose-500" />
                 </div>
                 <h3 className="text-sm font-black text-slate-900 uppercase mb-2">Sync Error</h3>
                 <p className="text-xs text-slate-500 font-medium mb-4 max-w-xs ">{(error as Error).message}</p>
-                <Button variant="outline" size="sm" onClick={() => window.location.reload()}>Retry Connection</Button>
+                <Button variant="outline" size="sm" disabled={isFetching || isSyncing} onClick={handleSyncData}>Retry Connection</Button>
               </div>
             ) : cases.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-64 bg-white border rounded-lg shadow-sm p-8 text-center border-dashed">
@@ -1429,7 +1439,7 @@ function SyncLogsDialog({
         <div className="bg-slate-800 px-6 py-6 text-white relative">
           <History className="h-12 w-12 text-slate-700 absolute top-4 right-4" />
           <h2 className="text-lg font-black uppercase tracking-widest mb-1">Database Sync Logs</h2>
-          <p className="text-slate-400 text-xs font-bold uppercase tracking-wider opacity-80">Historical Synchronization Records</p>
+          <p className="text-slate-400 text-xs font-bold uppercase tracking-wider opacity-80">Manual refresh attempts in this session</p>
         </div>
         
         <div className="p-0 bg-slate-50 max-h-[60vh] overflow-y-auto">
