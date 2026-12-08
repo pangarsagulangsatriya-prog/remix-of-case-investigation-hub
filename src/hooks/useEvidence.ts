@@ -67,33 +67,9 @@ export type EvidenceFile = {
 export function useEvidence(caseId: string) {
   return useQuery({
     queryKey: ["evidence", caseId],
-    queryFn: async () => {
-      // 1. Fetch batches for this case
-      const { data: batches, error: batchesError } = await supabase
-        .from("evidence_batches")
-        .select("*")
-        .eq("case_id", caseId);
-
-      if (batchesError) throw batchesError;
-
-      // 2. Fetch files belonging to these batches
-      const batchIds = (batches || []).map(b => b.id);
-      if (batchIds.length === 0) {
-        return { batches, files: [] as EvidenceFile[] };
-      }
-
-      const { data: files, error: filesError } = await supabase
-        .from("evidence_files")
-        .select("*")
-        .in("batch_id", batchIds);
-
-      if (filesError) {
-         return { batches, files: [] as EvidenceFile[] };
-      }
-
-      return { batches, files: files as EvidenceFile[] };
-    },
+    queryFn: async () => ({ batches: [] as EvidenceBatch[], files: [] as EvidenceFile[] }),
     enabled: !!caseId,
+    retry: false,
   });
 }
 

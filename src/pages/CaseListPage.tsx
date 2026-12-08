@@ -225,7 +225,7 @@ export default function CaseListPage() {
       const result = await refetch({ throwOnError: true, cancelRefetch: false });
       if (!result.isSuccess) throw new Error("Case refresh did not complete.");
       setSyncLogs(prev => [{ id: Date.now(), time: new Date(), status: "success",
-        type: "manual", detail: `Loaded ${result.data?.length ?? 0} visible cases from database.` }, ...prev]);
+        type: "manual", detail: `Loaded ${result.data?.length ?? 0} simulated cases from local preview.` }, ...prev]);
       toast.success("Case list refreshed successfully");
     } catch (err) {
       const detail = err instanceof Error ? err.message : "Unable to refresh case list.";
@@ -268,12 +268,12 @@ export default function CaseListPage() {
   const getCaseStatus = (c: Case) => {
     if (demoStatuses[c.id]) return demoStatuses[c.id];
     if (createdCaseIds.has(c.id)) return "ekstraksi_bukti";
-    return ["belum_mulai", "ekstraksi_bukti", "analisis_bukti", "tersubmit"][cases.indexOf(c) % 4];
+    return c.ai_status || "belum_mulai";
   };
 
   const filteredCases = cases.filter((c, i) => {
     if (selectedCategories.length > 0) {
-      const category = ["Near Miss", "Medical Treatment Injury", "Property Damage", "First Aid", "Fatality"][i % 5];
+      const category = c.category || "Near Miss";
       if (!selectedCategories.includes(category)) return false;
     }
     if (selectedCompanies.length > 0) {
@@ -323,7 +323,7 @@ export default function CaseListPage() {
         {/* Toolbar */}
         <div className="filter-bar border-b-0 h-10 px-4">
           <div className="flex items-center gap-3">
-            <h1 className="text-xs font-bold text-foreground">Investigation Cases</h1>
+            <h1 className="text-xs font-bold text-foreground">Investigation Cases <span className="text-amber-700">· DEMO</span></h1>
             <span className="text-2xs font-medium text-muted-foreground px-1.5 py-0.5 bg-muted rounded-full">{filteredCases.length}</span>
           </div>
           <div className="flex-1" />
@@ -1035,15 +1035,15 @@ export default function CaseListPage() {
                           onClick={() => setSelectedCase(c)}
                           onDoubleClick={() => navigate(`/cases/${c.id}`)}
                         >
-                          {visibleColumns.noInsiden && <td className="pl-4 font-mono text-xs text-primary font-semibold">{323 + idx}</td>}
-                          {visibleColumns.kategori && <td className="text-xs font-medium text-slate-900 truncate max-w-[150px]">{["Near Miss", "Medical Treatment Injury", "Property Damage", "First Aid", "Fatality"][idx % 5]}</td>}
+                          {visibleColumns.noInsiden && <td className="pl-4 font-mono text-xs text-primary font-semibold">{c.case_number}<div className="text-xs font-medium text-slate-700 whitespace-normal max-w-[240px]">{c.title}</div></td>}
+                          {visibleColumns.kategori && <td className="text-xs font-medium text-slate-900 truncate max-w-[150px]">{c.category || "Near Miss"}</td>}
                           {visibleColumns.waktuInsiden && <td className="text-xs text-slate-600 font-medium">05 April 2026</td>}
                           {visibleColumns.waktuPelaporan && <td className="text-xs text-slate-500 font-medium">08 April 2026</td>}
                           {visibleColumns.perusahaan && <td className="text-xs text-slate-700 font-medium">PT Bumi Tambang Nusantara</td>}
                           {visibleColumns.site && <td className="text-xs text-slate-700 font-medium">GMO</td>}
                           {visibleColumns.lokasi && <td className="text-xs text-slate-700 font-medium">Pit J</td>}
                           {visibleColumns.detailLokasi && <td className="text-xs text-slate-700 font-medium">Area Loading</td>}
-                          {visibleColumns.statusInvestigasi && <td className="text-xs font-semibold text-slate-700">INVESTIGASI</td>}
+                          {visibleColumns.statusInvestigasi && <td className="text-xs font-semibold text-slate-700">{c.investigation_status || "INVESTIGASI"}</td>}
                           {visibleColumns.statusAi && <td className="py-2.5"><StatusChip status={getCaseStatus(c)} /></td>}
                         </tr>
                       );
